@@ -25,6 +25,8 @@ function initPreview(THREE, album) {
 
     const group = new THREE.Group();
     scene.add(group);
+    const shortReel = album.images.length < 4;
+    const prints = [];
     const state = window.albumThreeState = { frames: 0, rotationY: 0 };
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     let visible = false;
@@ -35,6 +37,10 @@ function initPreview(THREE, album) {
 
     const paint = () => {
         group.rotation.y = state.rotationY;
+        // Two or three outward-facing photos can all turn edge-on at once.
+        if (shortReel) {
+            for (const print of prints) print.rotation.y = -state.rotationY;
+        }
         renderer.render(scene, camera);
         state.frames++;
     };
@@ -66,7 +72,8 @@ function initPreview(THREE, album) {
     };
 
     const images = album.images.slice(0, 7);
-    const paper = new THREE.MeshBasicMaterial({ color: 0xe2e1dc, side: THREE.DoubleSide });
+    // Only show outward-facing prints. The far side of the reel should stay clear.
+    const paper = new THREE.MeshBasicMaterial({ color: 0xe2e1dc });
     const plane = new THREE.PlaneGeometry(1, 1);
     images.forEach((src, index) => {
         const angle = (index / images.length) * Math.PI * 2;
@@ -81,14 +88,15 @@ function initPreview(THREE, album) {
             const h = w / ratio;
             const holder = new THREE.Group();
             holder.position.set(Math.sin(angle) * 3.1, Math.sin(angle * 2) * 0.32, Math.cos(angle) * 3.1);
-            holder.rotation.y = angle;
+            holder.rotation.y = shortReel ? -state.rotationY : angle;
             holder.rotation.z = Math.sin(angle) * 0.08;
-            const print = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+            const print = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: texture }));
             print.scale.set(w, h, 1);
             const backing = new THREE.Mesh(plane, paper);
             backing.position.z = -0.01;
             backing.scale.set(w + 0.16, h + 0.16, 1);
             holder.add(backing, print);
+            prints.push(holder);
             group.add(holder);
             loaded++;
             container.classList.add("has-frames");

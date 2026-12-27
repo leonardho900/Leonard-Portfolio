@@ -36,7 +36,8 @@
         if (sortA !== sortB) {
             return sortA - sortB;
         }
-        return String(a.title).localeCompare(String(b.title));
+        // Preserve the database's created_at order (or the existing local order) on ties.
+        return 0;
     });
     const normalizedLocalAlbums = sortAlbums(localAlbums.map(normalizeLocalAlbum));
 
@@ -55,7 +56,7 @@
     }
 
     const bucket = `${cleanUrl(config.url)}/storage/v1/object/public/${config.photoBucket}/`;
-    window.albumPreview = (src) => {
+    window.albumPreview = (src, edge = 900) => {
         if (src.startsWith("img/")) return thumbnail(src);
         if (!src.startsWith(bucket)) return src;
         const local = localPreviews.get(src.slice(bucket.length));
@@ -63,15 +64,15 @@
 
         const url = new URL(src);
         url.pathname = url.pathname.replace("/object/public/", "/render/image/public/");
-        url.searchParams.set("width", "900");
-        url.searchParams.set("height", "900");
+        url.searchParams.set("width", String(edge));
+        url.searchParams.set("height", String(edge));
         url.searchParams.set("resize", "contain");
         url.searchParams.set("quality", "83");
         return url.href;
     };
 
-    window.setAlbumPreview = (img, src, onFailure = null) => {
-        const preview = window.albumPreview(src);
+    window.setAlbumPreview = (img, src, onFailure = null, edge) => {
+        const preview = window.albumPreview(src, edge);
         img.onerror = preview === src ? onFailure : () => {
             img.onerror = onFailure;
             img.src = src;
@@ -127,6 +128,7 @@
             cover: publicStorageUrl(album.cover_url || orderedPhotos[0]?.public_url || orderedPhotos[0]?.storage_path),
             camera: album.camera || "Camera details coming soon",
             film: album.film || "Film stock coming soon",
+            digital: album.film === "Digital",
             date: album.album_date || "",
             year: album.year ?? extractYear(album.title),
             sortOrder: album.sort_order ?? 100,

@@ -47,8 +47,10 @@
         }
 
         .admin-field input,
+        .admin-field select,
         .admin-field textarea {
             width: 100%;
+            min-width: 0;
             min-height: 44px;
             padding: 0.75rem 0.85rem;
             border: 1px solid var(--line);
@@ -58,6 +60,7 @@
             font: inherit;
         }
 
+        .admin-field select { color-scheme: dark; }
         .admin-field textarea {
             min-height: 110px;
             resize: vertical;
@@ -234,8 +237,21 @@
                         <input id="album-date" name="albumDate" type="date">
                     </label>
                     <label class="admin-field">
+                        <span>Format</span>
+                        <select id="format" name="format">
+                            <option value="film">Film</option>
+                            <option value="digital">Digital</option>
+                        </select>
+                    </label>
+                    <label class="admin-field">
                         <span>Camera</span>
-                        <input id="camera" name="camera" placeholder="Leica CL">
+                        <input id="camera" name="camera" list="cameras" placeholder="Leica CL">
+                        <datalist id="cameras">
+                            <option value="Sony a7C"></option>
+                            <option value="Leica CL"></option>
+                            <option value="Genba Kantoku 35WB"></option>
+                            <option value="FND NIJI cam"></option>
+                        </datalist>
                     </label>
                     <label class="admin-field">
                         <span>Film stock</span>
@@ -255,6 +271,7 @@
                     <span class="button secondary photo-picker-button">Choose Photos</span>
                     <input id="photos" name="photos" type="file" accept="image/*,.heic,.heif" multiple required>
                     <p id="photo-picker-hint" class="photo-picker-hint">On iPhone, choose Photo Library and select multiple photos.</p>
+                    <span class="photo-picker-hint">Automatic web copies up to 2560 px. Your originals stay on your device.</span>
                 </label>
                 <div class="admin-actions">
                     <button class="button primary" type="submit">Upload Album</button>
@@ -280,12 +297,34 @@
     <script src="js/cms-config.js"></script>
     <script type="module">
         import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+        import { preparePhoto } from "./js/photo-upload.js";
 
         const form = document.querySelector("#admin-form");
         const status = document.querySelector("#admin-status");
         const manageStatus = document.querySelector("#manage-status");
         const manageList = document.querySelector("#manage-list");
         const photosInput = document.querySelector("#photos");
+        const format = form.elements.format;
+        const film = form.elements.film;
+        const camera = form.elements.camera;
+        const submit = form.querySelector('[type="submit"]');
+        const sizeLabel = bytes => bytes < 1000000 ? Math.ceil(bytes / 1000) + " KB" : (bytes / 1000000).toFixed(1) + " MB";
+        function syncFormat() {
+            const digital = format.value === "digital";
+            film.disabled = digital;
+            film.closest("label").style.display = digital ? "none" : "";
+            camera.placeholder = digital ? "Sony a7C" : "Leica CL";
+        }
+        format.addEventListener("change", () => {
+            if (format.value === "digital" && !camera.value) camera.value = "Sony a7C";
+            if (format.value === "film" && camera.value === "Sony a7C") camera.value = "";
+            syncFormat();
+        });
+        camera.addEventListener("change", () => {
+            if (/^sony\s*a7c$/i.test(camera.value.trim())) format.value = "digital";
+            syncFormat();
+        });
+        syncFormat();
         const photoPickerHint = document.querySelector("#photo-picker-hint");
         const siteConfig = window.SUPABASE_CONFIG || {};
         const bucket = siteConfig.photoBucket || stored("portfolio.supabasePhotoBucket", "album-photos");
@@ -369,6 +408,32 @@
                 return;
             }
 
+            if (submit.disabled) return;
+            if (!slug || /[/?#\\]/.test(slug) || slug === "." || slug === "..") {
+                setStatus("Enter a single album slug, for example japan-2026.");
+                return;
+            }
+            submit.disabled = true;
+            try {
+                await uploadAlbum(data, files, slug);
+            } catch (error) {
+                setStatus(error.message);
+            } finally {
+                submit.disabled = false;
+            }
+        });
+
+        async function uploadAlbum(data, files, slug) {
+            // Check the whole selection before creating a record, including unsupported RAW/HEIC files.
+            const photos = [];
+            for (const [index, file] of files.entries()) {
+                setStatus(`Preparing ${index + 1} of ${files.length}: ${file.name}`);
+                try {
+                    photos.push(await preparePhoto(file));
+                } catch (error) {
+                    throw new Error(`${file.name}: ${error.message} Nothing uploaded.`);
+                }
+            }
             setStatus(`Creating album ${slug}...`);
 
             const albumPayload = {
@@ -379,8 +444,8 @@
                 album_date: data.get("albumDate") || null,
                 year: extractYear(data.get("title")),
                 camera: String(data.get("camera")).trim(),
-                film: String(data.get("film")).trim(),
-                published: true,
+                film: data.get("format") === "digital" ? "Digital" : String(data.get("film")).trim(),
+                published: false,
                 sort_order: 100,
             };
 
@@ -395,49 +460,69 @@
                 return;
             }
 
-            const coverIndex = Math.max(1, Number(data.get("coverIndex")) || 1) - 1;
+            const coverIndex = Math.max(1, Math.floor(Number(data.get("coverIndex"))) || 1) - 1;
             const rows = [];
+            let failed;
 
-            for (const [index, file] of files.entries()) {
-                const extension = file.name.split(".").pop() || "jpg";
-                const safeName = `${String(index + 1).padStart(3, "0")}.${extension.toLowerCase()}`;
+            for (const [index, photo] of photos.entries()) {
+                const { blob, width, height, extension } = photo;
+                const safeName = `${String(index + 1).padStart(3, "0")}.${extension}`;
                 const storagePath = `${slug}/${safeName}`;
-                setStatus(`Uploading ${index + 1} of ${files.length}: ${file.name}`);
+                setStatus(`Uploading ${index + 1} of ${files.length}: ${files[index].name} (${sizeLabel(blob.size)})`);
 
-                const { error: uploadError } = await supabase.storage
-                    .from(bucket)
-                    .upload(storagePath, file, {
+                try {
+                    const { error } = await supabase.storage.from(bucket).upload(storagePath, blob, {
+                        contentType: blob.type,
                         cacheControl: "31536000",
                         upsert: false,
                     });
-
-                if (uploadError) {
-                    setStatus(`Upload failed for ${file.name}:\n${uploadError.message}`);
-                    return;
+                    if (error) throw error;
+                } catch (error) {
+                    failed = `Upload failed for ${files[index].name}: ${error.message}`;
+                    break;
                 }
 
                 rows.push({
                     album_id: album.id,
                     storage_path: storagePath,
                     alt_text: `${albumPayload.title} frame ${index + 1}`,
-                    file_size_bytes: file.size,
+                    file_size_bytes: blob.size,
+                    width, height,
                     sort_order: index + 1,
                 });
             }
 
-            const { error: photoError } = await supabase.from("photos").insert(rows);
-            if (photoError) {
-                setStatus(`Photo records failed:\n${photoError.message}`);
+            // Record only completed uploads. An interrupted album stays private in Manage Albums.
+            if (rows.length) {
+                const { error } = await supabase.from("photos").insert(rows);
+                if (error) {
+                    setStatus(`Album not published. Could not record ${rows.length} uploaded photos: ${error.message}\nCheck the ${slug}/ folder in Storage before retrying.`);
+                    await loadManagedAlbums();
+                    return;
+                }
+            }
+            if (failed) {
+                setStatus(`${failed}\nDraft saved with ${rows.length} of ${files.length} photos. Review it in Manage Albums before retrying.`);
+                await loadManagedAlbums();
                 return;
             }
 
             const cover = rows[Math.min(coverIndex, rows.length - 1)];
-            await supabase.from("albums").update({ cover_url: cover.storage_path }).eq("id", album.id);
+            const { error: publishError } = await supabase.from("albums")
+                .update({ cover_url: cover.storage_path, published: true }).eq("id", album.id);
+            if (publishError) {
+                setStatus(`Could not confirm publication: ${publishError.message}\nCheck Manage Albums before retrying.`);
+                await loadManagedAlbums();
+                return;
+            }
             form.reset();
+            syncFormat();
             photoPickerHint.textContent = "On iPhone, choose Photo Library and select multiple photos.";
-            setStatus(`Done. Album uploaded with ${rows.length} photos.\nOpen: album.html?album=${slug}`);
+            const before = files.reduce((sum, file) => sum + file.size, 0);
+            const after = rows.reduce((sum, row) => sum + row.file_size_bytes, 0);
+            setStatus(`Done. ${rows.length} photos. ${sizeLabel(before)} selected, ${sizeLabel(after)} uploaded.\nOpen: album.html?album=${encodeURIComponent(slug)}`);
             await loadManagedAlbums();
-        });
+        }
 
         async function loadManagedAlbums() {
             setManageStatus("Loading Supabase albums...");
@@ -474,13 +559,13 @@
                             <div>
                                 <span class="muted-label">${albumSlug}</span>
                                 <h3>${albumTitle}</h3>
-                                <p class="admin-status">${albumPhotos.length} Supabase photos</p>
+                                <p class="admin-status">${album.published ? "" : "Unpublished draft / "}${albumPhotos.length} Supabase photos</p>
                             </div>
                             <span class="manage-toggle">Show</span>
                         </summary>
                         <div class="manage-body">
                             <div class="manage-actions">
-                                <a class="button secondary" href="${albumUrl}" target="_blank" rel="noreferrer">Open Album</a>
+                                ${album.published ? `<a class="button secondary" href="${albumUrl}" target="_blank" rel="noreferrer">Open Album</a>` : ""}
                                 <button class="button secondary danger-button delete-album" type="button">Delete Album</button>
                             </div>
                             <div class="photo-manage-grid">

@@ -5,24 +5,27 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <meta name="description" content="Get to know Leonard Ho outside work through scuba diving, travel and photos shot on film in Vietnam and Japan.">
+    <meta name="description" content="Leonard Ho on diving, travelling with a camera and making ReefRadar. Browse photographs from Japan, Vietnam, Indonesia and Greece.">
     <meta name="author" content="Leonard Ho">
     <meta name="color-scheme" content="dark">
     <meta name="theme-color" content="#0f1110">
     <meta property="og:title" content="About Me | Leonard Ho">
-    <meta property="og:description" content="Get to know Leonard Ho outside work through scuba diving, travel and photos shot on film in Vietnam and Japan.">
+    <meta property="og:description" content="Leonard Ho on diving, travelling with a camera and making ReefRadar. Browse photographs from Japan, Vietnam, Indonesia and Greece.">
     <meta property="og:type" content="website">
-    <meta property="og:image" content="assets/entry/leonard-diving-1600.webp">
+    <meta property="og:image" content="https://www.leonardho900.com/assets/entry/leonard-diving-1600.webp">
     <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://www.leonardho900.com/about">
     <title>About Me | Leonard Ho</title>
     <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="css/portfolio.css?v=pull-1">
+    <link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="css/portfolio.css?v=folio-3">
+    <link rel="stylesheet" href="css/editions.css?v=1">
     <link rel="stylesheet" href="css/page-pull.css?v=1" media="(prefers-reduced-motion: no-preference)">
-    <script src="js/page-pull.js?v=2" data-panel="about"></script>
+    <script src="js/page-pull.js?v=3" data-panel="about"></script>
     <script defer src="js/vendor/gsap.min.js"></script>
-    <script defer src="js/motion.js?v=pull-1"></script>
+    <script defer src="js/motion.js?v=folio-3"></script>
 </head>
 
 <body class="about-page">
@@ -40,7 +43,7 @@
             <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
                 <a href="work.html">Work</a>
                 <a href="about.html" aria-current="page">About Me</a>
-                <a href="photography.html">Film Diaries</a>
+                <a href="photography.html">Photography</a>
                 <a href="#contact">Contact</a>
             </nav>
         </div>
@@ -54,30 +57,66 @@
                 alt="A diver holding a torch above a coral reef, with two more divers behind him">
             <div class="container" data-intro>
                 <h1 id="about-title">About Me</h1>
-                <p class="page-intro">Hi, I’m Leonard. I travel with a film camera and scuba dive whenever I get the chance. I even built my own dive log, <a href="work.html#reefradar">ReefRadar</a>, to keep track of what I spot underwater.</p>
+                <p class="page-intro">Hi, I’m Leonard. When I’m not writing Java or working on a freelance project, I’m usually planning a trip around a roll of film or a dive.</p>
                 <div class="hero-actions">
-                    <a class="button" href="photography.html">Film Diaries <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
-                    <a class="text-link" href="#contact">Contact <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></a>
+                    <a class="button" href="photography.html">Photography <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+                    <a class="text-link" href="#story">My story <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></a>
                 </div>
+            </div>
+        </section>
+
+        <section class="container field-notes" id="story" aria-labelledby="story-title" data-reveal>
+            <div>
+                <h2 id="story-title">Behind the camera</h2>
+                <p class="kit-note">Leica CL, Genba Kantoku 35WB<br> and Sony a7C</p>
+            </div>
+            <div class="story-copy">
+                <p>One of my favourite photos from Vietnam is of a row of motorbike mirrors outside a coffee shop. There’s a face in two of them. It’s a tiny detail, but it’s the first thing I look for every time I come back to that photo.</p>
+                <p>I still shoot film. I like having to decide whether a moment is worth a frame, and then waiting to see how it turned out. I also carry a Sony a7C. Sometimes I want to see the picture while I’m still standing there.</p>
+                <p>Underwater, I’m always trying to remember what I saw and where. That’s how <a href="work.html#reefradar">ReefRadar</a> started. I wanted somewhere to keep my dive logs and look up what other divers had spotted before I picked my next site.</p>
             </div>
         </section>
 
         <section class="container personal-film" aria-labelledby="favourites-title">
             <header class="page-title">
-                <h2 id="favourites-title">On film</h2>
+                <h2 id="favourites-title">Two frames on film</h2>
                 <a class="text-link" href="photography.html">All albums <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
             </header>
-            <div class="film-pair">
-                <a href="album.html?album=viet23&amp;frame=6">
+            <div class="film-pair" data-reveal>
+                <div class="mirror-frame">
+                    <a href="album.html?album=viet23&amp;frame=6">
                     <img src="img/thumbs/vietnam23/6.JPG" alt="Motorbike mirrors outside a coffee shop and a street vendor under a striped umbrella" width="667" height="1000" loading="lazy">
                     <span class="text-link">Vietnam 2023 <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span>
                     <p>Look closely at the motorbike mirrors outside the coffee shop. You’ll spot the same face twice.</p>
-                </a>
+                    </a>
+                    <button type="button" class="icon-button lens-toggle" aria-pressed="false" title="Magnify the mirrors" aria-label="Magnify the mirrors" hidden>
+                        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M8 11h6m-3-3v6"/></svg>
+                    </button>
+                    <div class="photo-lens" aria-hidden="true" hidden></div>
+                </div>
                 <a href="album.html?album=japan23&amp;frame=10">
                     <img src="img/thumbs/japan23/10.jpg" alt="Mount Fuji seen across the lake" width="1000" height="667" loading="lazy">
                     <span class="text-link">Japan 2023 <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span>
                     <p>I shot this view of Mount Fuji from across the lake with my FND NIJI cam.</p>
                 </a>
+            </div>
+        </section>
+
+        <section id="places" class="container travel-atlas" aria-labelledby="places-title" hidden>
+            <h2 id="places-title">Places I’ve photographed</h2>
+            <div class="atlas-layout" data-reveal>
+                <div class="atlas-map" role="group" aria-label="Countries">
+                    <img src="assets/entry/places.webp" width="1800" height="960" alt="" loading="lazy">
+                    <button type="button" data-country="greece">Greece</button>
+                    <button type="button" data-country="vietnam">Vietnam</button>
+                    <button type="button" data-country="indonesia">Indonesia</button>
+                    <button type="button" data-country="japan">Japan</button>
+                </div>
+                <div class="atlas-notes" aria-live="polite">
+                    <h3></h3>
+                    <div class="atlas-albums"></div>
+                    <a class="text-link" href="photography.html">All photography <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></a>
+                </div>
             </div>
         </section>
 
@@ -124,7 +163,11 @@
     </footer>
 
     </div>
-    <script src="js/main.js"></script>
+    <script src="js/portfolio-data.js"></script>
+    <script src="js/cms-config.js"></script>
+    <script src="js/cms-albums.js?v=folio-3"></script>
+    <script src="js/about.js"></script>
+    <script src="js/main.js?v=folio-3"></script>
 </body>
 
 </html>

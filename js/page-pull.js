@@ -35,6 +35,13 @@
         return;
     }
 
+    // Only the chooser hands off a portrait. Don't request a second cross-document
+    // transition when leaving Work or About for the gallery.
+    const pullStyle = document.querySelector('link[href^="css/page-pull.css"]');
+    const releaseStyle = () => { if (pullStyle) pullStyle.disabled = true; };
+    window.addEventListener("pageshow", () => {
+        if (!document.documentElement.classList.contains("pulling")) releaseStyle();
+    }, { once: true });
     let origin;
     try {
         origin = JSON.parse(sessionStorage.getItem(key));
@@ -82,6 +89,7 @@
         if (clipUrl) URL.revokeObjectURL(clipUrl);
         stage.remove();
         root.classList.remove("pulling");
+        releaseStyle();
     }
 
     function progress(f) {

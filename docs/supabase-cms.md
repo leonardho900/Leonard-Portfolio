@@ -74,6 +74,17 @@ The admin can:
 
 Delete actions are intentionally limited to Supabase rows and Supabase Storage objects. Existing local albums from `js/portfolio-data.js` and files under `img/` are not listed in the delete UI and are not touched.
 
+## Uploading Photographs
+
+1. In `/admin`, enter an unused slug, a title such as `Japan 2026`, and any trip details.
+2. For a Sony a7C album select **Digital**. The camera is prefilled if blank. For film choose **Film** and enter the stock. The CMS stores digital albums as `film = "Digital"` in the existing schema.
+3. Choose the pictures in the intended order. On iPhone, choose Photo Library. Export Sony RAW (`.ARW`) photographs to JPEG first. HEIC requires a browser that can decode it.
+4. Set the one-based cover number and press **Upload Album** once. Keep the tab open through the completion message. It reports the selected and uploaded sizes.
+
+`js/photo-upload.js` prepares each picture locally, preserving the displayed orientation and proportions. The long edge is limited to 2560 pixels, without enlarging smaller files. JPEG, WebP and PNG files within that size and at most 800 KiB pass through as-is. Larger files that are already within the pixel limit are replaced only if the encoded copy is smaller. Camera photos use JPEG quality 0.89; PNG/WebP inputs retain transparency. Keep original files separately. Only newly selected files are processed.
+
+An unreadable file stops the batch before the album is created. Publishing happens after the photos and cover have been recorded. If an upload stops, check **Manage Albums** for an unpublished draft and check the slug's folder in Supabase Storage before retrying. Unpublished albums are excluded from the gallery, but files in the public bucket are not confidential. Do not reuse another album's slug.
+
 ## Migration Tools
 
 Run an audit first:

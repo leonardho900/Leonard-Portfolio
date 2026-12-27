@@ -15,6 +15,8 @@
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const page = Number(params.get("page"));
     const back = new URL("photography.html", location.href);
+    const format = params.get("format");
+    if (["film", "digital"].includes(format)) back.searchParams.set("format", format);
     if (Number.isSafeInteger(page) && page > 1) back.searchParams.set("page", page);
     if (params.get("view") === "list") back.searchParams.set("view", "list");
     back.hash = "album-grid";
@@ -38,7 +40,8 @@
         lightbox.querySelector(".lightbox-count").textContent = counter();
         // Keep the fast preview until the full scan arrives, even when paging quickly.
         const thumbnail = grid.children[active].querySelector("img");
-        enlarged.src = thumbnail.currentSrc || thumbnail.src;
+        const preview = view.dataset.mode === "viewer" ? frame : thumbnail;
+        enlarged.src = preview.src;
         const full = new Image();
         full.onload = () => {
             if (lightbox.open && album.images[active] === src) enlarged.src = src;
@@ -61,7 +64,9 @@
         previous = thumb;
         if (view.dataset.mode === "viewer") {
             frame.alt = label(active);
-            window.setAlbumPreview(frame, album.images[active]);
+            if (last !== active || !frame.getAttribute("src")) {
+                window.setAlbumPreview(frame, album.images[active], null, innerWidth > 720 ? 1600 : 900);
+            }
             caption.querySelector(".frame-counter").textContent = `Frame ${counter()}`;
             centerThumbnail(thumb);
         }
@@ -74,6 +79,18 @@
     }
 
     function switchMode(mode) {
+        // Use small previews in the thumbnail strip, then upgrade only when viewing the grid.
+        if (mode !== "viewer" && grid.dataset.size !== "large") {
+            const size = innerWidth > 720 ? 900 : 540;
+            album.images.forEach((src, index) => {
+                const thumb = grid.children[index].querySelector("img");
+                if (window.albumPreview(src, size) !== window.albumPreview(src, 320)) {
+                    window.setAlbumPreview(thumb, src, null, size);
+                }
+            });
+            grid.dataset.size = "large";
+        }
+        if (view.dataset.mode !== "viewer" && mode === "viewer") frame.removeAttribute("src");
         view.dataset.mode = mode;
         stage.hidden = caption.hidden = mode !== "viewer";
         reel.hidden = mode !== "reel";
@@ -86,7 +103,7 @@
             cover.className = "album-poster";
             window.setAlbumPreview(cover, album.cover);
             reel.querySelector("#album-three").prepend(cover);
-            import("./three-album.js?v=6").catch(() => {
+            import("./three-album.js?v=7").catch(() => {
                 // Keep the still cover if the preview module isn't available.
                 reel.querySelector(".album-motion").hidden = true;
             });
@@ -97,6 +114,7 @@
 
     function displayAlbum(item) {
         album = item;
+        hero.parentElement.removeAttribute("aria-busy");
         if (!album?.images.length) {
             document.title = "Album Not Found | Leonard Ho";
             hero.innerHTML = "<h1>Album not found</h1><p>The album link does not match an available gallery.</p>";
@@ -118,6 +136,7 @@
         description.hidden = !album.description || album.description === "Film gallery.";
         const [camera, film] = hero.querySelectorAll("dd");
         camera.textContent = album.camera;
+        if (album.digital) film.previousElementSibling.textContent = "Format";
         film.textContent = album.film;
 
         const buttons = album.images.map((src, index) => {
@@ -125,7 +144,7 @@
             button.className = "photo-button";
             button.type = "button";
             button.dataset.index = index;
-            button.setAttribute("aria-label", `View ${album.title} frame ${index + 1}`);
+            button.setAttribute("aria-label", `View ${album.title} frame ${number(index)}`);
             const img = new Image();
             const info = album.photoInfo?.[index];
             img.alt = label(index);
@@ -135,7 +154,7 @@
             }
             img.loading = index < 2 ? "eager" : "lazy";
             img.decoding = "async";
-            window.setAlbumPreview(img, src);
+            window.setAlbumPreview(img, src, null, 320);
             const tag = document.createElement("span");
             tag.textContent = number(index);
             button.append(img, tag);

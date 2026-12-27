@@ -488,7 +488,8 @@
     isolation: isolate;
 }
 
-.work-hero > img {
+.work-hero picture { display: contents; }
+.work-hero picture img {
     position: absolute;
     inset: 0;
     z-index: -1;
