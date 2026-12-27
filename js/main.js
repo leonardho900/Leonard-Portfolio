@@ -1,29 +1,48 @@
 (function () {
     const navToggle = document.querySelector(".nav-toggle");
     const siteNav = document.querySelector("#site-nav");
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
     if (navToggle && siteNav) {
-        navToggle.addEventListener("click", () => {
-            const isOpen = siteNav.classList.toggle("is-open");
-            document.body.classList.toggle("nav-open", isOpen);
-            navToggle.setAttribute("aria-expanded", String(isOpen));
-        });
-
-        siteNav.addEventListener("click", (event) => {
-            if (event.target.tagName === "A") {
-                siteNav.classList.remove("is-open");
-                document.body.classList.remove("nav-open");
-                navToggle.setAttribute("aria-expanded", "false");
+        const header = navToggle.closest(".site-header");
+        const setOpen = (open) => {
+            siteNav.classList.toggle("is-open", open);
+            navToggle.setAttribute("aria-expanded", String(open));
+            navToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+        };
+        header.classList.add("nav-ready");
+        navToggle.addEventListener("click", () => setOpen(!siteNav.classList.contains("is-open")));
+        siteNav.addEventListener("click", () => setOpen(false));
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && siteNav.classList.contains("is-open")) {
+                setOpen(false);
+                navToggle.focus();
             }
         });
+        const closeOutside = (event) => {
+            if (!header.contains(event.target)) setOpen(false);
+        };
+        document.addEventListener("click", closeOutside);
+        document.addEventListener("focusin", closeOutside);
+        matchMedia("(max-width: 43rem)").addEventListener("change", () => setOpen(false));
     }
 
-    const previewSrc = (src) => `img/thumbs/${src.replace(/^img\//, "")}`;
-    const albumImageSrc = (album, src) => album.source === "supabase" ? src : previewSrc(src);
     const albumGrid = document.querySelector("#album-grid");
     const albumPagination = document.querySelector("#album-pagination");
     const albumsPerPage = 6;
-    let currentAlbumPage = 1;
+    const template = document.querySelector("#album-template");
+    const params = new URLSearchParams(location.search);
+    const desiredPage = Number(params.get("page"));
+    const views = document.querySelectorAll(".view-switch [data-view]");
+    let albumView = params.get("view") === "list" ? "list" : "grid";
+    let currentAlbumPage = Number.isSafeInteger(desiredPage) && desiredPage > 0 ? desiredPage : 1;
+    const albumUrl = (id, page = 1, frame = 1) => {
+        const params = new URLSearchParams({ album: id });
+        if (page > 1) params.set("page", page);
+        if (albumView === "list") params.set("view", "list");
+        if (frame > 1) params.set("frame", frame);
+        return "album.html?" + params;
+    };
 
     const renderAlbumGrid = () => {
         const albums = window.portfolioAlbums || [];
@@ -36,17 +55,44 @@
         const start = (currentAlbumPage - 1) * albumsPerPage;
         const visibleAlbums = albums.slice(start, start + albumsPerPage);
 
-        albumGrid.innerHTML = visibleAlbums.map((album) => `
-            <a class="album-card" href="album.html?album=${album.id}" aria-label="Open ${album.title}">
-                <img src="${albumImageSrc(album, album.cover)}" alt="${album.title}" loading="lazy" decoding="async">
-                <div class="album-info">
-                    <span class="album-meta">${album.meta}</span>
-                    <h3>${album.title}</h3>
-                    <p>${album.description}</p>
-                    <span class="album-count">${album.images.length} frames</span>
-                </div>
-            </a>
-        `).join("");
+        const frameTotal = albums.reduce((sum, album) => sum + album.images.length, 0);
+        const count = document.querySelector("#archive-count");
+        count.textContent = `${albums.length} ${albums.length === 1 ? "album" : "albums"} / ${frameTotal} ${frameTotal === 1 ? "frame" : "frames"}`;
+        for (const view of views) {
+            view.setAttribute("aria-pressed", String(view.dataset.view === albumView));
+        }
+        albumGrid.classList.toggle("is-list", albumView === "list");
+
+        const cards = visibleAlbums.map((album, index) => {
+            const card = template.content.firstElementChild.cloneNode(true);
+            card.href = albumUrl(album.id, currentAlbumPage);
+            card.setAttribute("aria-label", `Open ${album.title}`);
+            const img = card.querySelector("img");
+            img.loading = index < 2 ? "eager" : "lazy";
+            img.fetchPriority = index === 0 ? "high" : "auto";
+            window.setAlbumPreview(img, album.cover);
+            if (albumView === "grid") {
+                // Sample two distinct frames from the roll without changing the saved cover or order.
+                const frames = [...new Set(album.images)].filter(src => src !== album.cover);
+                for (const fraction of [0.28, 0.72]) {
+                    if (!frames.length) break;
+                    const [src] = frames.splice(Math.floor(frames.length * fraction), 1);
+                    const preview = new Image();
+                    preview.alt = "";
+                    preview.loading = index === 0 ? "eager" : "lazy";
+                    preview.decoding = "async";
+                    preview.fetchPriority = index === 0 ? "auto" : "low";
+                    img.parentElement.append(preview);
+                    window.setAlbumPreview(preview, src, () => preview.remove());
+                }
+            }
+            card.querySelector("h2").textContent = album.title;
+            card.querySelector(".album-count").textContent = `${album.images.length} ${album.images.length === 1 ? "frame" : "frames"}`;
+            card.querySelector(".album-meta").textContent = album.meta;
+            return card;
+        });
+        albumGrid.replaceChildren(...cards);
+        albumGrid.removeAttribute("aria-busy");
 
         if (!albumPagination) {
             return;
@@ -64,8 +110,25 @@
             : "";
     };
 
-    renderAlbumGrid();
-    window.addEventListener("portfolio-albums:updated", renderAlbumGrid);
+    if (albumGrid) {
+        // Keep the initial layout stable until the year-sorted list is ready.
+        window.portfolioAlbumsReady.then(renderAlbumGrid);
+        for (const button of views) {
+            button.addEventListener("click", () => {
+                if (button.dataset.view === albumView || albumGrid.hasAttribute("aria-busy")) return;
+                albumView = button.dataset.view;
+                const url = new URL(location.href);
+                if (albumView === "list") url.searchParams.set("view", albumView);
+                else url.searchParams.delete("view");
+                history.replaceState(null, "", url);
+                renderAlbumGrid();
+                if (frames.length) {
+                    const { album, page, number } = frames[currentFrameIndex];
+                    surpriseAlbumLink.href = albumUrl(album.id, page, number);
+                }
+            });
+        }
+    }
 
     albumPagination?.addEventListener("click", (event) => {
         const button = event.target.closest(".album-page-button");
@@ -73,11 +136,16 @@
             return;
         }
         currentAlbumPage = Number(button.dataset.page) || 1;
+        const url = new URL(location.href);
+        if (currentAlbumPage === 1) url.searchParams.delete("page");
+        else url.searchParams.set("page", currentAlbumPage);
+        url.hash = "album-grid";
+        history.replaceState(null, "", url);
         renderAlbumGrid();
         const firstCard = albumGrid.querySelector(".album-card");
         if (firstCard) {
-            const top = firstCard.getBoundingClientRect().top + window.scrollY - 96;
-            window.scrollTo({ top, behavior: "smooth" });
+            firstCard.focus({ preventScroll: true });
+            albumGrid.scrollIntoView({ block: "start", behavior: reducedMotion.matches ? "instant" : "smooth" });
         }
     });
 
@@ -99,23 +167,27 @@
         return (currentFrameIndex + 1 + Math.floor(Math.random() * (frames.length - 1))) % frames.length;
     };
 
-    const preloadFrame = (index) => {
+    const preloadFrame = (index, retries = 2) => {
         const safeIndex = frameIndex(index);
         const frame = frames[safeIndex];
         const image = new Image();
         image.decoding = "async";
 
         nextFrameIndex = safeIndex;
-        nextFrame = { frame, image };
+        nextFrame = { image };
 
         shuffleButton.disabled = true;
         image.onload = () => {
-            shuffleButton.disabled = false;
+            if (nextFrame?.image === image) shuffleButton.disabled = false;
         };
-        image.onerror = () => {
-            shuffleButton.disabled = false;
-        };
-        image.src = albumImageSrc(frame.album, frame.src);
+        window.setAlbumPreview(image, frame.src, () => {
+            if (nextFrame?.image !== image) return;
+            if (retries) preloadFrame(randomFrameIndex(), retries - 1);
+            else {
+                nextFrame = null;
+                shuffleButton.disabled = false;
+            }
+        });
     };
 
     const showSurpriseFrame = (index, preloadedImage) => {
@@ -126,92 +198,109 @@
         const safeIndex = frameIndex(index);
         const frame = frames[safeIndex];
         currentFrameIndex = safeIndex;
-        surpriseImage.src = preloadedImage?.src || albumImageSrc(frame.album, frame.src);
+        if (preloadedImage) {
+            surpriseImage.onerror = null;
+            surpriseImage.src = preloadedImage.src;
+        } else {
+            window.setAlbumPreview(surpriseImage, frame.src);
+        }
         surpriseImage.alt = frame.label;
         surpriseCaption.textContent = frame.label;
-        surpriseAlbumLink.href = `album.html?album=${frame.album.id}`;
+        surpriseAlbumLink.href = albumUrl(frame.album.id, frame.page, frame.number);
     };
 
     const rebuildFrames = () => {
-        frames = (window.portfolioAlbums || []).flatMap((album) =>
+        frames = (window.portfolioAlbums || []).flatMap((album, albumIndex) =>
             album.images.map((src, index) => ({
                 album,
+                page: Math.floor(albumIndex / albumsPerPage) + 1,
                 src,
+                number: index + 1,
                 label: `${album.title} / frame ${index + 1}`,
             }))
         );
         nextFrame = null;
         if (shuffleButton && frames.length) {
+            shuffleButton.hidden = frames.length < 2;
             showSurpriseFrame(Math.floor(Math.random() * frames.length));
             preloadFrame(randomFrameIndex());
         }
     };
 
     if (shuffleButton) {
-        rebuildFrames();
-        window.addEventListener("portfolio-albums:updated", rebuildFrames);
+        window.portfolioAlbumsReady.then(rebuildFrames);
         shuffleButton.addEventListener("click", () => {
-            if (shuffleButton.disabled || !nextFrame) {
+            if (shuffleButton.disabled) return;
+            if (!nextFrame) {
+                preloadFrame(randomFrameIndex());
                 return;
             }
 
             showSurpriseFrame(nextFrameIndex, nextFrame.image);
-            surpriseImage.animate(
+            if (!reducedMotion.matches) surpriseImage.animate(
                 [
-                    { opacity: 0.25, transform: "scale(0.985) rotate(-1deg)" },
-                    { opacity: 1, transform: "scale(1) rotate(0deg)" },
+                    { opacity: 0.35 },
+                    { opacity: 1 },
                 ],
-                { duration: 420, easing: "ease-out" }
+                { duration: 220, easing: "ease-out" }
             );
             preloadFrame(randomFrameIndex());
         });
     }
 
-    const demoModal = document.querySelector("#reefradar-demo");
-    const demoTrigger = document.querySelector(".project-demo-trigger");
-    const demoCloseButtons = document.querySelectorAll(".demo-close, .demo-backdrop");
-    const demoVideo = document.querySelector(".demo-video");
-    let activeDemoTrigger = null;
-
-    const openDemo = () => {
-        if (!demoModal || !demoTrigger) {
-            return;
-        }
-
-        activeDemoTrigger = document.activeElement;
-        demoModal.hidden = false;
-        demoModal.classList.add("is-open");
-        document.body.classList.add("modal-open");
-        demoTrigger.setAttribute("aria-expanded", "true");
-        demoModal.querySelector(".demo-close")?.focus();
-        demoVideo?.play().catch(() => {});
-    };
-
-    const closeDemo = () => {
-        if (!demoModal || !demoTrigger || demoModal.hidden) {
-            return;
-        }
-
-        demoModal.classList.remove("is-open");
-        demoModal.hidden = true;
-        document.body.classList.remove("modal-open");
-        demoTrigger.setAttribute("aria-expanded", "false");
-        if (demoVideo) {
-            demoVideo.pause();
-            demoVideo.currentTime = 0;
-        }
-        activeDemoTrigger?.focus();
-        activeDemoTrigger = null;
-    };
-
-    if (demoModal && demoTrigger) {
-        demoTrigger.setAttribute("aria-expanded", "false");
-        demoTrigger.addEventListener("click", openDemo);
-        demoCloseButtons.forEach((button) => button.addEventListener("click", closeDemo));
-        document.addEventListener("keydown", (event) => {
-            if (event.key === "Escape") {
-                closeDemo();
+    const previewModal = document.querySelector("#project-preview");
+    if (previewModal) {
+        const scroller = previewModal.querySelector(".screenshot-scroll");
+        const modes = previewModal.querySelectorAll("[data-device]");
+        let project;
+        const showDevice = (device) => {
+            const thumbnail = project.querySelector(".project-preview img");
+            const image = new Image();
+            previewModal.dataset.device = device;
+            for (const button of modes) {
+                button.setAttribute("aria-pressed", String(device === button.dataset.device));
             }
+            image.alt = thumbnail.alt;
+            image.src = device === "mobile" ? project.dataset.mobile : thumbnail.src;
+            scroller.replaceChildren(image);
+            scroller.scrollTo(0, 0);
+        };
+        for (const mode of modes) {
+            mode.addEventListener("click", () => showDevice(mode.dataset.device));
+        }
+        for (const link of document.querySelectorAll("[data-preview]")) {
+            link.addEventListener("click", (event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                project = link.closest(".featured-project");
+                previewModal.querySelector("h2").textContent = project.querySelector("h2").textContent;
+                showDevice(matchMedia("(max-width: 45rem) and (orientation: portrait)").matches ? "mobile" : "desktop");
+                previewModal.showModal();
+            });
+        }
+        previewModal.querySelector(".preview-close").addEventListener("click", () => previewModal.close());
+        previewModal.addEventListener("click", (event) => {
+            if (event.target === previewModal) previewModal.close();
+        });
+    }
+
+    const demoModal = document.querySelector("#reefradar-demo");
+    if (demoModal) {
+        const video = demoModal.querySelector("video");
+        const open = (event) => {
+            event.preventDefault();
+            demoModal.showModal();
+            video.play().catch(() => {});
+        };
+        document.querySelector(".project-demo-trigger").addEventListener("click", open);
+        document.querySelector("[data-demo-link]").addEventListener("click", open);
+        demoModal.querySelector(".demo-close").addEventListener("click", () => demoModal.close());
+        demoModal.addEventListener("click", (event) => {
+            if (event.target === demoModal) demoModal.close();
+        });
+        demoModal.addEventListener("close", () => {
+            video.pause();
+            video.currentTime = 0;
         });
     }
 })();

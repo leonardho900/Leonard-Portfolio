@@ -1,0 +1,50 @@
+/* Fade the outgoing chooser over the matching portrait without delaying the link. */
+@view-transition { navigation: auto; }
+::view-transition-group(root),
+::view-transition-new(root),
+::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { opacity: 0; }
+.pulling::view-transition-old(root) {
+    z-index: 1;
+    animation: leave-chooser 155ms ease-out;
+}
+@keyframes leave-chooser { from { opacity: 1; } to { opacity: 0; } }
+
+/* The real destination slides across the portrait. No copy of the page or iframe. */
+.pulling .page-sheet {
+    position: relative;
+    background: var(--color-paper);
+    pointer-events: none;
+    will-change: transform;
+    transform: translateX(-100%);
+}
+.pulling .about-page .page-sheet { transform: translateX(100%); }
+.pulling .page-sheet::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 9px;
+    background: linear-gradient(90deg, #171915, #584b40 72%, var(--color-accent) 74%);
+    box-shadow: 6px 0 14px #0004;
+}
+.pulling .about-page .page-sheet::after { left: 0; right: auto; transform: scaleX(-1); }
+.pull-stage.in-motion + .page-sheet::after { animation: settle-fold 1s linear forwards; }
+@keyframes settle-fold {
+    0%, 84% { opacity: 1; }
+    100% { opacity: 0; }
+}
+.pull-stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--color-paper);
+}
+.pull-stage video {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: none;
+    aspect-ratio: 1;
+    mask-image: linear-gradient(transparent, black 3%, black 98%, transparent);
+}

@@ -1,96 +1,118 @@
-import * as THREE from "three";
-
 const container = document.querySelector("#album-three");
-const params = new URLSearchParams(window.location.search);
-const albumId = params.get("album") || "japan23";
-const album = (window.portfolioAlbums || []).find((item) => item.id === albumId);
-const previewSrc = (src) => `img/thumbs/${src.replace(/^img\//, "")}`;
+const control = document.querySelector(".album-motion");
+const albumId = new URLSearchParams(location.search).get("album") || "japan23";
+const albums = await window.portfolioAlbumsReady;
+const album = albums.find((item) => item.id === albumId);
 
-if (container && album) {
-    window.albumThreeState = { frames: 0, rotationY: 0 };
+if (container && album?.images.length > 1) {
+    try {
+        const THREE = await import("three");
+        initPreview(THREE, album);
+    } catch {
+        // Keep the album cover when Three.js or WebGL is unavailable.
+        control.hidden = true;
+    }
+}
 
+function initPreview(THREE, album) {
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-    camera.position.set(0, 0.25, 8.2);
-
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
+    camera.position.set(0, 0.6, 9);
+    camera.lookAt(0, 0, 0);
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setClearColor(0x000000, 0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     container.appendChild(renderer.domElement);
-
-    scene.add(new THREE.AmbientLight(0xffffff, 1.9));
-
-    const keyLight = new THREE.DirectionalLight(0xffefd0, 2.2);
-    keyLight.position.set(2.5, 4, 4);
-    scene.add(keyLight);
 
     const group = new THREE.Group();
     scene.add(group);
+    const state = window.albumThreeState = { frames: 0, rotationY: 0 };
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    let visible = false;
+    let paused = preference.matches;
+    let frameId = 0;
+    let lastTime = 0;
+    let loaded = 0;
 
-    const loader = new THREE.TextureLoader();
-    const frameGeometry = new THREE.PlaneGeometry(2.35, 1.58);
-    const backingGeometry = new THREE.PlaneGeometry(2.55, 1.78);
-    const backingMaterial = new THREE.MeshStandardMaterial({
-        color: 0xf4f0e8,
-        roughness: 0.72,
-        metalness: 0.02,
-        side: THREE.DoubleSide,
-    });
-
-    album.images.slice(0, 7).forEach((src, index, list) => {
-        const angle = (index / list.length) * Math.PI * 2;
-        const radius = 3.35;
-        const holder = new THREE.Group();
-        holder.position.set(Math.cos(angle) * radius, Math.sin(index * 0.8) * 0.38, Math.sin(angle) * radius);
-        holder.rotation.y = -angle + Math.PI / 2;
-        holder.rotation.z = Math.sin(index) * 0.08;
-
-        const backing = new THREE.Mesh(backingGeometry, backingMaterial);
-        backing.position.z = -0.035;
-        holder.add(backing);
-
-        const texture = loader.load(previewSrc(src));
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.minFilter = THREE.LinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-
-        const imageMaterial = new THREE.MeshStandardMaterial({
-            map: texture,
-            roughness: 0.56,
-            metalness: 0,
-            side: THREE.DoubleSide,
-        });
-        const image = new THREE.Mesh(frameGeometry, imageMaterial);
-        holder.add(image);
-        group.add(holder);
-    });
-
-    const resize = () => {
-        const { width, height } = container.getBoundingClientRect();
-        renderer.setSize(width, height, false);
-        camera.aspect = width / Math.max(height, 1);
-        camera.updateProjectionMatrix();
-        group.scale.setScalar(width < 700 ? 0.82 : 1);
-        group.position.x = width < 700 ? 1.25 : 1.55;
-        group.position.y = width < 700 ? -0.15 : 0;
-    };
-
-    const renderFrame = (time) => {
-        group.rotation.y = time * 0.00042;
-        group.rotation.x = Math.sin(time * 0.00055) * 0.045;
-        window.albumThreeState.frames += 1;
-        window.albumThreeState.rotationY = group.rotation.y;
+    const paint = () => {
+        group.rotation.y = state.rotationY;
         renderer.render(scene, camera);
+        state.frames++;
+    };
+    const animate = (now) => {
+        state.rotationY += Math.min(now - lastTime, 50) * 0.00024;
+        lastTime = now;
+        paint();
+        frameId = requestAnimationFrame(animate);
+    };
+    const updatePlayback = () => {
+        const label = paused ? "Play album preview" : "Pause album preview";
+        control.setAttribute("aria-label", label);
+        control.title = label;
+        control.classList.toggle("paused", paused);
+        cancelAnimationFrame(frameId);
+        if (loaded && visible && !paused && !document.hidden && !document.querySelector("dialog[open]")) {
+            lastTime = performance.now();
+            frameId = requestAnimationFrame(animate);
+        }
+    };
+    const resize = () => {
+        const { clientWidth: width, clientHeight: height } = container;
+        if (!width || !height) return;
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        group.scale.setScalar(Math.min(1, camera.aspect / 1.6));
+        paint();
     };
 
-    const animate = (time) => {
-        renderFrame(time);
-        window.requestAnimationFrame(animate);
-    };
+    const images = album.images.slice(0, 7);
+    const paper = new THREE.MeshBasicMaterial({ color: 0xe2e1dc, side: THREE.DoubleSide });
+    const plane = new THREE.PlaneGeometry(1, 1);
+    images.forEach((src, index) => {
+        const angle = (index / images.length) * Math.PI * 2;
+        const image = new Image();
+        image.crossOrigin = "anonymous";
+        image.onload = () => {
+            const texture = new THREE.Texture(image);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.needsUpdate = true;
+            const ratio = texture.image.width / texture.image.height;
+            const w = Math.min(2.35, 1.95 * ratio);
+            const h = w / ratio;
+            const holder = new THREE.Group();
+            holder.position.set(Math.sin(angle) * 3.1, Math.sin(angle * 2) * 0.32, Math.cos(angle) * 3.1);
+            holder.rotation.y = angle;
+            holder.rotation.z = Math.sin(angle) * 0.08;
+            const print = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+            print.scale.set(w, h, 1);
+            const backing = new THREE.Mesh(plane, paper);
+            backing.position.z = -0.01;
+            backing.scale.set(w + 0.16, h + 0.16, 1);
+            holder.add(backing, print);
+            group.add(holder);
+            loaded++;
+            container.classList.add("has-frames");
+            control.hidden = false;
+            paint();
+            updatePlayback();
+        };
+        window.setAlbumPreview(image, src);
+    });
 
+    control.addEventListener("click", () => {
+        paused = !paused;
+        updatePlayback();
+    });
+    preference.addEventListener("change", () => {
+        paused = preference.matches;
+        updatePlayback();
+    });
+    document.addEventListener("visibilitychange", updatePlayback);
+    new MutationObserver(updatePlayback).observe(document.querySelector("#lightbox"), { attributeFilter: ["open"] });
+    new ResizeObserver(resize).observe(container);
+    new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        updatePlayback();
+    }).observe(container);
     resize();
-    renderFrame(0);
-    window.requestAnimationFrame(animate);
-    window.setInterval(() => renderFrame(Date.now()), 1000 / 30);
-    window.addEventListener("resize", resize);
 }

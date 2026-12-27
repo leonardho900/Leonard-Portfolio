@@ -1,177 +1,256 @@
 const container = document.querySelector("#about-model");
-const isMobile = () => window.matchMedia("(max-width: 720px)").matches;
 
-if (container && isMobile()) {
-    container.hidden = true;
-} else if (container) {
-    const loadWhenNearView = new IntersectionObserver(([entry], observer) => {
-        if (!entry.isIntersecting) {
-            return;
+if (container) {
+    const interactive = matchMedia("(width > 45rem) and (any-hover: hover)");
+    const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+    let nearby = false;
+    let loading = false;
+    let portrait;
+    let idle;
+
+    function showIdle() {
+        if (!idle) {
+            idle = document.createElement("video");
+            idle.className = "portrait-idle";
+            idle.muted = true;
+            idle.playsInline = true;
+            idle.loop = true;
+            idle.disablePictureInPicture = true;
+            idle.src = container.dataset.idleSrc;
+            idle.addEventListener("playing", () => idle.classList.add("playing"));
+            idle.addEventListener("error", () => idle.remove());
         }
-        observer.disconnect();
-        initAboutModel();
-    }, { rootMargin: "360px" });
-    loadWhenNearView.observe(container);
-}
-
-async function initAboutModel() {
-    const THREE = await import("three");
-    const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-    const modelSrc = container.dataset.modelSrc;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const canTrackPointer = !reduceMotion;
-    const horizontalLimit = THREE.MathUtils.degToRad(22);
-    const verticalLimit = THREE.MathUtils.degToRad(9);
-    const damping = 0.16;
-    const modelScale = 2.48;
-    const modelCenterY = 0.18;
-    const baseRotation = { x: 0, y: 0, z: 0 };
-    const targetRotation = { x: baseRotation.x, y: baseRotation.y };
-
-    container.style.position = "relative";
-    container.style.width = "100%";
-    container.style.maxWidth = "680px";
-    container.style.height = "440px";
-    container.style.overflow = "hidden";
-
-    let modelGroup = null;
-    let renderer = null;
-    let camera = null;
-    let frameId = null;
-    let isVisible = false;
-    let isLoaded = false;
-
-    const scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-    camera.position.set(0, 0.22, 5.1);
-
-    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
-    renderer.setClearColor(0x000000, 0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    container.appendChild(renderer.domElement);
-    renderer.domElement.style.position = "absolute";
-    renderer.domElement.style.inset = "0";
-    renderer.domElement.style.width = "100%";
-    renderer.domElement.style.height = "100%";
-    renderer.domElement.style.display = "block";
-    renderer.domElement.style.touchAction = "pan-y";
-
-    scene.add(new THREE.HemisphereLight(0xf7efe2, 0x151713, 2.35));
-
-    const keyLight = new THREE.DirectionalLight(0xfff0d8, 2.1);
-    keyLight.position.set(2.4, 3.2, 3.4);
-    scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0x8ce8d0, 0.78);
-    fillLight.position.set(-2.6, 1.5, 2.2);
-    scene.add(fillLight);
-
-    const resize = () => {
-        container.style.maxWidth = "680px";
-        container.style.height = "440px";
-        const { width, height } = container.getBoundingClientRect();
-        const renderWidth = Math.min(Math.max(width, 1), 900);
-        const renderHeight = Math.min(Math.max(height, 1), 700);
-        renderer.setSize(renderWidth, renderHeight, false);
-        camera.aspect = renderWidth / renderHeight;
-        camera.updateProjectionMatrix();
-        renderOnce();
-    };
-
-    const renderOnce = () => {
-        if (renderer && camera) {
-            renderer.render(scene, camera);
-        }
-    };
-
-    const animate = () => {
-        frameId = null;
-        if (!isVisible || !isLoaded || !modelGroup) {
-            return;
-        }
-
-        if (!reduceMotion) {
-            modelGroup.rotation.y += (targetRotation.y - modelGroup.rotation.y) * damping;
-            modelGroup.rotation.x += (targetRotation.x - modelGroup.rotation.x) * damping;
-            modelGroup.position.y = modelCenterY + Math.sin(performance.now() * 0.0011) * 0.018;
-            container.dataset.rotationX = modelGroup.rotation.x.toFixed(4);
-            container.dataset.rotationY = modelGroup.rotation.y.toFixed(4);
-        }
-
-        renderOnce();
-        frameId = window.requestAnimationFrame(animate);
-    };
-
-    const startLoop = () => {
-        if (!frameId && isVisible && isLoaded) {
-            frameId = window.requestAnimationFrame(animate);
-        }
-    };
-
-    const stopLoop = () => {
-        if (frameId) {
-            window.cancelAnimationFrame(frameId);
-            frameId = null;
-        }
-    };
-
-    const updateTargetFromPoint = (clientX, clientY) => {
-        const rect = container.getBoundingClientRect();
-        const normalizedX = THREE.MathUtils.clamp(((clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
-        const normalizedY = THREE.MathUtils.clamp(((clientY - rect.top) / rect.height - 0.5) * 2, -1, 1);
-        targetRotation.y = baseRotation.y + normalizedX * horizontalLimit;
-        targetRotation.x = baseRotation.x + normalizedY * verticalLimit;
-        startLoop();
-    };
-
-    if (canTrackPointer) {
-        const updateFromEvent = (event) => {
-            updateTargetFromPoint(event.clientX, event.clientY);
-        };
-
-        container.addEventListener("pointermove", updateFromEvent);
-        container.addEventListener("mousemove", updateFromEvent);
-
-        container.addEventListener("pointerleave", () => {
-            targetRotation.y = baseRotation.y;
-            targetRotation.x = baseRotation.x;
-            startLoop();
-        });
+        if (!idle.isConnected) container.append(idle);
+        if (idle.paused) idle.play().catch(() => idle.classList.remove("playing"));
     }
 
-    new ResizeObserver(resize).observe(container);
+    async function updateViewer() {
+        const visible = nearby && !document.hidden && motion.matches && !navigator.connection?.saveData;
+        const active = interactive.matches && visible;
+        if (visible && !interactive.matches && !document.documentElement.classList.contains("greeting")) {
+            showIdle();
+        } else if (idle?.isConnected) {
+            idle.pause();
+            idle.remove();
+        }
+        if (portrait) {
+            portrait.setActive(active);
+        } else if (active && !loading) {
+            loading = true;
+            try {
+                portrait = await loadPortrait(container);
+                updateViewer();
+            } catch {
+                // The matching still render also covers blocked modules and unavailable WebGL.
+                container.classList.remove("is-live");
+            }
+        }
+    }
 
     new IntersectionObserver(([entry]) => {
-        isVisible = entry.isIntersecting;
-        if (isVisible) {
-            startLoop();
+        nearby = entry.isIntersecting;
+        updateViewer();
+    }).observe(container);
+    interactive.addEventListener("change", updateViewer);
+    motion.addEventListener("change", updateViewer);
+    navigator.connection?.addEventListener("change", updateViewer);
+    window.addEventListener("greeting:end", updateViewer, { once: true });
+    document.addEventListener("visibilitychange", updateViewer);
+}
+
+async function loadPortrait(element) {
+    const choices = element.closest(".choices");
+    const [THREE, { GLTFLoader }, data] = await Promise.all([
+        import("three"),
+        import("three/addons/loaders/GLTFLoader.js"),
+        fetch(element.dataset.modelSrc).then(response => {
+            if (!response.ok) throw new Error("Portrait unavailable");
+            return response.arrayBuffer();
+        })
+    ]);
+    // Fetch during the wave, but keep the first WebGL render off its animation frames.
+    if (document.documentElement.classList.contains("greeting")) {
+        await new Promise(resolve => window.addEventListener("greeting:end", resolve, { once: true }));
+    }
+    const { scene: model } = await new GLTFLoader().parseAsync(data, "");
+    const pose = createRig(model);
+    const scene = new THREE.Scene();
+    scene.add(model, new THREE.HemisphereLight(0xfff5ee, 0xa4afc7, 1.65));
+    function light(color, intensity, x, y, z) {
+        const lamp = new THREE.DirectionalLight(color, intensity);
+        lamp.position.set(x, y, z);
+        scene.add(lamp);
+    }
+    light(0xfff3e5, 2.42, -3, 5, 4);
+    light(0xcbdffd, 1.08, 4, 2, 3);
+    light(0xf8ede5, 4.1, 2, 3, -4);
+
+    const camera = new THREE.PerspectiveCamera(26.5, 1, 0.1, 10);
+    camera.position.set(0, 1.19, 4.37);
+    camera.lookAt(0, 0.845, 0);
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const canvas = renderer.domElement;
+    const target = new THREE.Vector2();
+    const gaze = new THREE.Vector2();
+    const head = new THREE.Vector2();
+    const neck = new THREE.Vector2();
+    const body = new THREE.Vector2();
+    let active = false;
+    let frame = 0;
+    let lastFrame = 0;
+    let blinkStart = -Infinity;
+    let nextBlink = 0;
+
+    function schedule() {
+        if (active && !frame && !renderer.getContext().isContextLost()) {
+            frame = requestAnimationFrame(draw);
+        }
+    }
+
+    function draw(now) {
+        frame = 0;
+        const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 1 / 60;
+        lastFrame = now;
+        // Use elapsed time so the eyes lead the turn equally on 60 and 120 Hz displays.
+        gaze.lerp(target, 1 - Math.exp(-32 * dt));
+        head.lerp(target, 1 - Math.exp(-13 * dt));
+        neck.lerp(target, 1 - Math.exp(-9 * dt));
+        body.lerp(target, 1 - Math.exp(-5.5 * dt));
+        const elapsed = now - blinkStart;
+        const blink = Math.max(0, Math.min(1, elapsed / 80, (255 - elapsed) / 135));
+        pose(gaze, head, neck, body, blink);
+        renderer.render(scene, camera);
+        if (!element.classList.contains("is-live")) element.classList.add("is-live");
+
+        if (elapsed < 255 || body.distanceToSquared(target) + head.distanceToSquared(target) > 0.000002) {
+            schedule();
         } else {
-            stopLoop();
+            lastFrame = 0;
         }
-    }, { rootMargin: "160px" }).observe(container);
+    }
 
-    new GLTFLoader().load(
-        modelSrc,
-        (gltf) => {
-            modelGroup = new THREE.Group();
-            modelGroup.rotation.set(baseRotation.x, baseRotation.y, baseRotation.z);
+    function aim(event) {
+        if (event.pointerType === "touch") return;
+        const rect = element.getBoundingClientRect();
+        if (rect.bottom <= 0 || rect.top >= window.innerHeight) return;
+        const dx = event.clientX - rect.left - rect.width / 2;
+        const dy = event.clientY - rect.top - rect.height * 0.235;
+        const x = Math.tanh(dx / (rect.width * 0.55));
+        // A distant choice needs a sideways glance, not a deep nod toward its label.
+        const y = Math.tanh(dy / (rect.height * 0.37 + Math.abs(dx) * 1.3));
+        const now = performance.now();
+        if (!nextBlink) nextBlink = now + 3200;
+        if (now >= nextBlink && (Math.abs(x - head.x) > 0.55 || now > nextBlink + 1300)) {
+            blinkStart = now;
+            nextBlink = now + 3200 + Math.random() * 1800;
+        }
+        target.set(x, y);
+        schedule();
+    }
 
-            const box = new THREE.Box3().setFromObject(gltf.scene);
-            const size = box.getSize(new THREE.Vector3());
-            const center = box.getCenter(new THREE.Vector3());
-            gltf.scene.position.sub(center);
-            modelGroup.add(gltf.scene);
-            modelGroup.position.y = modelCenterY;
-            modelGroup.scale.setScalar(modelScale / Math.max(size.y, 1));
+    function center() {
+        target.set(0, 0);
+        schedule();
+    }
 
-            scene.add(modelGroup);
-            isLoaded = true;
+    function lookAtChoice(choice) {
+        if (!choice) return;
+        target.set(choice.id === "work" ? -0.94 : 0.94, 0.16);
+        schedule();
+    }
+
+    function onFocus(event) {
+        lookAtChoice(event.target.closest(".choice"));
+    }
+
+    function syncChoice() {
+        lookAtChoice(choices.querySelector(".choice:focus-visible") || choices.querySelector(".choice:hover"));
+    }
+
+    function resize() {
+        const { clientWidth: width, clientHeight: height } = element;
+        if (!active || !width || !height) return;
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        schedule();
+    }
+
+    const sizes = new ResizeObserver(resize);
+    canvas.addEventListener("webglcontextlost", () => {
+        cancelAnimationFrame(frame);
+        frame = lastFrame = 0;
+        element.classList.remove("is-live");
+    });
+    canvas.addEventListener("webglcontextrestored", resize);
+    function setActive(enable) {
+        if (active === enable) return;
+        active = enable;
+        if (active) {
+            element.append(canvas);
             resize();
-            startLoop();
-        },
-        undefined,
-        () => {
-            container.classList.add("is-fallback");
+            sizes.observe(element);
+            syncChoice();
+            choices.addEventListener("focusin", onFocus);
+            choices.addEventListener("focusout", center);
+            window.addEventListener("pointermove", aim, { passive: true });
+            window.addEventListener("blur", center);
+            window.addEventListener("scroll", center, { passive: true });
+            document.documentElement.addEventListener("pointerleave", center);
+        } else {
+            cancelAnimationFrame(frame);
+            frame = lastFrame = nextBlink = 0;
+            blinkStart = -Infinity;
+            for (const part of [target, gaze, head, neck, body]) part.set(0, 0);
+            element.classList.remove("is-live");
+            canvas.remove();
+            sizes.disconnect();
+            choices.removeEventListener("focusin", onFocus);
+            choices.removeEventListener("focusout", center);
+            window.removeEventListener("pointermove", aim);
+            window.removeEventListener("blur", center);
+            window.removeEventListener("scroll", center);
+            document.documentElement.removeEventListener("pointerleave", center);
         }
-    );
+    }
+    return { setActive };
+}
+
+function createRig(model) {
+    const part = name => model.getObjectByName(name);
+    const head = part("Head");
+    const neck = part("Neck");
+    const chest = part("Chest");
+    const torso = part("Torso");
+    const camera = part("Camera");
+    const face = part("Portrait");
+    const sides = ["L", "R"].map((suffix, index) => ({
+        sign: index === 0 ? 1 : -1,
+        eye: part("Eye_" + suffix),
+        lids: part("Lids_" + suffix).morphTargetInfluences,
+        shoulder: part("Shoulder_" + suffix),
+        brow: face.morphTargetDictionary["Brow_" + suffix]
+    }));
+
+    return (gaze, look, lean, body, blink) => {
+        const followThrough = lean.x - body.x;
+        torso.rotation.set(0.009 * body.y, 0.068 * body.x, -0.026 * body.x, "YXZ");
+        chest.rotation.set(0.022 * body.y, 0.094 * body.x, -0.016 * body.x, "YXZ");
+        neck.rotation.set(0.06 * lean.y, 0.106 * lean.x, 0, "YXZ");
+        head.rotation.set(0.17 * look.y, 0.30 * look.x, 0.038 * look.x, "YXZ");
+        camera.rotation.z = 0.038 * body.x + 0.095 * followThrough;
+        face.morphTargetInfluences[face.morphTargetDictionary.Smile] = 0.36 * look.length();
+
+        for (const { sign, eye, lids, shoulder, brow } of sides) {
+            eye.rotation.set(0.084 * gaze.y, 0.14 * gaze.x + 0.037 * (gaze.x - look.x), 0, "YXZ");
+            shoulder.rotation.x = -sign * 0.064 * body.x;
+            shoulder.rotation.z = 0.062 * followThrough - sign * 0.032 * body.y;
+            face.morphTargetInfluences[brow] = Math.max(0, 0.35 * sign * look.x - 0.43 * look.y);
+            // Three intermediate lid shapes keep the lashes on the curved eyeball.
+            for (let i = 0; i < lids.length; i++) {
+                lids[i] = Math.max(0, 1 - Math.abs(blink * lids.length - (i + 1)));
+            }
+        }
+    };
 }

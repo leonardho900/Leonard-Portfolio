@@ -5,25 +5,40 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <meta name="description" content="Welcome to my Portfolio !">
-    <meta name="keywords" content="portfolio,computer science">
+    <meta name="description" content="Explore Leonard Ho’s Java development work, ReefRadar project, and travel albums on film.">
     <meta name="author" content="Leonard Ho">
+    <meta name="color-scheme" content="dark">
     <meta name="theme-color" content="#0f1110">
     <meta property="og:title" content="Leonard Ho | Developer and Film Photographer">
-    <meta property="og:description" content="Welcome to my Portfolio !">
+    <meta property="og:description" content="Explore Leonard Ho’s Java development work, ReefRadar project, and travel albums on film.">
     <meta property="og:type" content="website">
-    <meta property="og:image" content="img/picture1-hero.jpg">
+    <meta property="og:image" content="assets/entry/studio-dark.webp">
     <meta name="twitter:card" content="summary_large_image">
     <title>Leonard Ho | Developer and Film Photographer</title>
     <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="preload" as="image" href="img/picture1-hero.jpg" fetchpriority="high">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=about-mobile-2">
+    <link rel="stylesheet" href="css/portfolio.css?v=pull-1">
+    <link rel="stylesheet" href="css/page-pull.css?v=1" media="(prefers-reduced-motion: no-preference)">
+    <script defer src="js/vendor/gsap.min.js"></script>
+    <script defer src="js/motion.js"></script>
+    <script defer src="js/page-pull.js?v=1"></script>
+    <script>
+        // Old section bookmarks and gallery return links still land on the requested content.
+        function followSection() {
+            const section = location.hash.slice(1);
+            const destination = {
+                work: "work", contact: "work", about: "about",
+                photography: "photography", "album-grid": "photography", "random-frame": "photography",
+            }[section];
+            if (typeof destination === "string") {
+                location.replace(destination + ".html" + location.search + location.hash);
+            }
+        }
+        followSection();
+        window.addEventListener("hashchange", followSection);
+    </script>
+    <script src="js/greeting.js?v=2"></script>
     <script type="importmap">
         {
             "imports": {
@@ -55,208 +70,43 @@
     </script>
 </head>
 
-<body>
+<body class="home-page">
+    <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
-        <a class="brand" href="index.html" aria-label="Leonard Ho home">
-            <img class="brand-mark" src="img/logo-wa.png" alt="" width="34" height="34" decoding="async">
-            <span>Leonard Ho</span>
-        </a>
-        <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav">
-            <span></span>
-            <span></span>
-            <span></span>
-        </button>
-        <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
-            <a href="#about">About</a>
-            <a href="#photography">Photography</a>
-            <a href="#work">Work</a>
-            <a href="#contact">Contact</a>
-        </nav>
+        <div class="container masthead">
+            <a class="brand" href="index.html" aria-label="Leonard Ho home">
+                <img class="brand-mark" src="img/icon-192.png" alt="" width="40" height="40">
+                <span>Leonard Ho</span>
+            </a>
+        </div>
     </header>
 
-    <main>
-        <section class="hero" aria-labelledby="hero-title">
-            <div class="hero-media" aria-hidden="true"></div>
-            <div class="hero-focus" aria-hidden="true"></div>
-            <div class="hero-content">
-                <p class="eyebrow">Java developer / film photographer</p>
-                <h1 id="hero-title" aria-label="Leonard Ho">
-                    <span class="letter" style="--i: 0" aria-hidden="true">L</span><span class="letter" style="--i: 1" aria-hidden="true">e</span><span class="letter" style="--i: 2" aria-hidden="true">o</span><span class="letter" style="--i: 3" aria-hidden="true">n</span><span class="letter" style="--i: 4" aria-hidden="true">a</span><span class="letter" style="--i: 5" aria-hidden="true">r</span><span class="letter" style="--i: 6" aria-hidden="true">d</span><span class="letter space" style="--i: 7" aria-hidden="true">&nbsp;</span><span class="letter" style="--i: 8" aria-hidden="true">H</span><span class="letter" style="--i: 9" aria-hidden="true">o</span>
-                </h1>
-                <p class="hero-copy">My Film Gallery</p>
-                <div class="hero-actions">
-                    <a class="button primary" href="#photography">Explore Photos</a>
-                    <a class="button secondary" href="#work">View Work</a>
-                </div>
-            </div>
-        </section>
-
-        <section id="about" class="section split-section">
-            <div class="about-intro">
-                <p class="eyebrow">About</p>
-                <h2><span>Who</span> I am</h2>
-                <p class="about-summary">Hi, I'm Leonard Ho—a Java developer by profession and a passionate film photographer in my free time.
-                    This portfolio is a space where I share my favorite film shots, capturing moments through the unique
-                    beauty of analog photography.</p>
-                <img class="about-photo" src="img/picture2.jpg" alt="Leonard Ho" width="810" height="945" loading="lazy" decoding="async">
-            </div>
-            <div class="section-copy">
-                <div class="facts-grid">
-                    <div>
-                        <span class="fact-label">Education</span>
-                        <strong>Bachelor of Computer Science</strong>
-                        <p>Taylor's University, 2019 - 2021</p>
-                    </div>
-                    <div>
-                        <span class="fact-label">Foundation</span>
-                        <strong>Diploma of Information Technology</strong>
-                        <p>Taylor's University, 2017 - 2019</p>
-                    </div>
-                    <div>
-                        <span class="fact-label">Current Cameras</span>
-                        <strong>Leica CL / Genba Kantoku 35WB</strong>
-                        <p>35mm 2.5 Color-Skopar and Genba Kantoku 35WB.</p>
-                    </div>
-                </div>
-                <div id="about-model" class="about-model" aria-hidden="true" data-model-src="assets/models/base_basic_shaded.glb"></div>
-            </div>
-        </section>
-
-        <section id="photography" class="section photo-section">
-            <div class="section-heading">
-                <p class="eyebrow">Photography</p>
-                <h2>Film Diaries</h2>
-                <p>My Film Gallery</p>
-            </div>
-            <div id="album-grid" class="album-grid" aria-live="polite"></div>
-            <nav id="album-pagination" class="album-pagination" aria-label="Album pages"></nav>
-            <div class="surprise-section" aria-labelledby="surprise-title">
-                <div>
-                    <p class="eyebrow">Film Surprise</p>
-                    <h2 id="surprise-title">Pick a random frame.</h2>
-                    <p class="surprise-copy">A small lucky draw from the gallery.</p>
-                    <div class="surprise-actions">
-                        <button id="shuffle-frame" class="button primary" type="button">Shuffle Frame</button>
-                        <a id="surprise-album-link" class="button secondary" href="album.html?album=japan23">Open Album</a>
-                    </div>
-                </div>
-                <figure class="film-frame">
-                    <img id="surprise-image" src="img/japan23/1.jpg" alt="Random film frame" loading="eager">
-                    <figcaption id="surprise-caption">Japan 2023</figcaption>
-                </figure>
-            </div>
-        </section>
-
-        <section id="work" class="section work-section">
-            <div class="section-heading">
-                <p class="eyebrow">Software</p>
-                <h2>Developer Profile</h2>
-            </div>
-            <div class="work-grid">
-                <article class="work-card">
-                    <span>01</span>
-                    <h3>Backend Development</h3>
-                    <p>Java, SQL, and service-oriented thinking for business systems that need clarity and reliability.</p>
-                </article>
-                <article class="work-card">
-                    <span>02</span>
-                    <h3>Frontend Delivery</h3>
-                    <p>HTML, CSS, and JavaScript foundations for responsive interfaces, dashboards, and portfolio work.</p>
-                </article>
-                <article class="work-card">
-                    <span>03</span>
-                    <h3>Product Mindset</h3>
-                    <p>A practical focus on making tools usable, maintainable, and easy to understand for real people.</p>
-                </article>
-            </div>
-            <article class="project-card">
-                <figure class="project-preview">
-                    <img src="img/reefradar-screenshot.jpg" alt="ReefRadar app showing dive-site filters and location cards" width="599" height="1783" loading="lazy" decoding="async">
-                    <button class="project-demo-trigger" type="button" aria-haspopup="dialog" aria-controls="reefradar-demo">
-                        <span>Watch Demo</span>
-                    </button>
-                </figure>
-                <div class="project-copy">
-                    <p class="eyebrow">Featured Project</p>
-                    <h3>ReefRadar</h3>
-                    <p>A dive discovery and logging web app for browsing dive sites, comparing visibility and difficulty, filtering by marine life, and recording recent sightings. I built it with a backend-driven flow, authentication screens, dashboard views, and a friendly wake-up state for the hosted API.</p>
-                    <div class="project-meta" aria-label="ReefRadar project details">
-                        <span>Next.js</span>
-                        <span>Backend API</span>
-                        <span>Dive Logs</span>
-                    </div>
-                </div>
-            </article>
-            <div class="skills-list" aria-label="Skills">
-                <span>Java</span>
-                <span>SQL</span>
-                <span>JavaScript</span>
-                <span>HTML</span>
-                <span>CSS</span>
-                <span>Responsive UI</span>
-            </div>
-        </section>
-
-        <section id="contact" class="section contact-section">
-            <div>
-                <p class="eyebrow">Contact</p>
-                <h2>Let’s build something useful, memorable, or both.</h2>
-            </div>
-            <div class="contact-panel">
-                <a class="contact-link" href="mailto:Leonardho900@gmail.com">
-                    <span>Email</span>
-                    <strong>Leonardho900@gmail.com</strong>
+    <main id="main">
+        <section class="entrance container" aria-labelledby="hero-title">
+            <h1 id="hero-title" class="visually-hidden">Leonard Ho</h1>
+            <div class="choices">
+                <a id="work" class="choice" href="work.html" aria-label="Work, Java developer">
+                    <span class="object">
+                        <img src="assets/entry/studio-dark.webp" width="1774" height="887" alt="" fetchpriority="high">
+                    </span>
+                    <span class="choice-name">Work <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span>
+                    <span class="choice-caption">Java developer</span>
                 </a>
-                <a class="contact-link" href="tel:+601115410900">
-                    <span>Malaysia</span>
-                    <strong>+60 1115410900</strong>
-                </a>
-                <a class="contact-link" href="tel:+6587199380">
-                    <span>Singapore</span>
-                    <strong>+65 87199380</strong>
-                </a>
-                <a class="contact-link" href="https://wa.me/6587199380" target="_blank" rel="noreferrer">
-                    <span>WhatsApp</span>
-                    <strong>Message me on WhatsApp</strong>
-                </a>
-                <div class="social-links" aria-label="Social links">
-                    <a href="https://github.com/leonardho900" target="_blank" rel="noreferrer">GitHub</a>
-                    <a href="https://linkedin.com/in/leonardho900/" target="_blank" rel="noreferrer">LinkedIn</a>
-                    <a href="https://instagram.com/leonardho.900/" target="_blank" rel="noreferrer">Instagram</a>
+                <div id="about-model" class="hero-portrait" aria-hidden="true" data-model-src="assets/models/leonard-portrait.glb" data-idle-src="assets/models/leonard-idle.mp4">
+                    <img src="assets/models/leonard-portrait.webp" alt="" width="1056" height="1056" fetchpriority="high">
                 </div>
+                <a id="about" class="choice" href="about.html" aria-label="About Me, life outside work">
+                    <span class="object">
+                        <img src="assets/entry/studio-dark.webp" width="1774" height="887" alt="" fetchpriority="high">
+                    </span>
+                    <span class="choice-name">About Me <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span>
+                    <span class="choice-caption">Life outside work</span>
+                </a>
             </div>
         </section>
     </main>
 
-    <div id="reefradar-demo" class="demo-modal" role="dialog" aria-modal="true" aria-labelledby="reefradar-demo-title" hidden>
-        <button class="demo-backdrop" type="button" aria-label="Close ReefRadar demo"></button>
-        <div class="demo-panel">
-            <div class="demo-header">
-                <div>
-                    <p class="eyebrow">ReefRadar Demo</p>
-                    <h2 id="reefradar-demo-title">Dive-site discovery flow</h2>
-                </div>
-                <button class="demo-close" type="button" aria-label="Close ReefRadar demo">Close</button>
-            </div>
-            <div class="demo-screen">
-                <video class="demo-video" controls preload="metadata" poster="img/reefradar-screenshot.jpg" aria-label="ReefRadar demo video">
-                    <source src="img/reefradar-demo.webm" type="video/webm">
-                    Your browser does not support the demo video.
-                </video>
-            </div>
-        </div>
-    </div>
-
-    <footer class="site-footer">
-        <span>Leonard Ho</span>
-        <span>© 2026</span>
-    </footer>
-
-    <script src="js/portfolio-data.js"></script>
-    <script src="js/cms-config.js"></script>
-    <script src="js/cms-albums.js"></script>
-    <script src="js/main.js"></script>
-    <script type="module" src="js/about-model.js?v=5"></script>
+    <script type="module" src="js/about-model.js?v=10"></script>
 </body>
 
 </html>

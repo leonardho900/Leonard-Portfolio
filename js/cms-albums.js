@@ -40,6 +40,45 @@
     });
     const normalizedLocalAlbums = sortAlbums(localAlbums.map(normalizeLocalAlbum));
 
+    window.portfolioAlbums = normalizedLocalAlbums;
+
+    // Migrated photos kept their original frame number in the storage key.
+    // Reordering one in the CMS must not reorder its thumbnail mapping.
+    const localPreviews = new Map();
+    const thumbnail = (src) => src.replace(/^img\//, "img/thumbs/");
+    for (const album of localAlbums) {
+        localPreviews.set(`${album.id}/cover.jpg`, thumbnail(album.cover));
+        album.images.forEach((src, index) => {
+            const frame = String(index + 1).padStart(3, "0");
+            localPreviews.set(`${album.id}/${frame}.jpg`, thumbnail(src));
+        });
+    }
+
+    const bucket = `${cleanUrl(config.url)}/storage/v1/object/public/${config.photoBucket}/`;
+    window.albumPreview = (src) => {
+        if (src.startsWith("img/")) return thumbnail(src);
+        if (!src.startsWith(bucket)) return src;
+        const local = localPreviews.get(src.slice(bucket.length));
+        if (local) return local;
+
+        const url = new URL(src);
+        url.pathname = url.pathname.replace("/object/public/", "/render/image/public/");
+        url.searchParams.set("width", "900");
+        url.searchParams.set("height", "900");
+        url.searchParams.set("resize", "contain");
+        url.searchParams.set("quality", "83");
+        return url.href;
+    };
+
+    window.setAlbumPreview = (img, src, onFailure = null) => {
+        const preview = window.albumPreview(src);
+        img.onerror = preview === src ? onFailure : () => {
+            img.onerror = onFailure;
+            img.src = src;
+        };
+        img.src = preview;
+    };
+
     const notify = () => {
         window.dispatchEvent(new CustomEvent("portfolio-albums:updated", {
             detail: { albums: window.portfolioAlbums || [] },
@@ -60,6 +99,7 @@
 
     const request = async (path) => {
         const response = await fetch(`${cleanUrl(config.url)}${path}`, {
+            signal: AbortSignal.timeout?.(12000),
             headers: {
                 apikey: config.anonKey,
                 Authorization: `Bearer ${config.anonKey}`,
@@ -92,6 +132,7 @@
             sortOrder: album.sort_order ?? 100,
             source: "supabase",
             images: imageUrls,
+            photoInfo: orderedPhotos.map(({ width, height, alt_text }) => ({ width, height, alt: alt_text })),
         };
     };
 
@@ -105,7 +146,7 @@
         try {
             const [albums, photos] = await Promise.all([
                 request("/rest/v1/albums?select=*&published=eq.true&order=year.desc.nullslast,sort_order.asc,created_at.asc"),
-                request("/rest/v1/photos?select=*&order=sort_order.asc"),
+                request("/rest/v1/photos?select=album_id,storage_path,public_url,sort_order,width,height,alt_text&order=sort_order.asc"),
             ]);
             const remoteAlbums = albums
                 .map((album) => normalizeAlbum(album, photos))
